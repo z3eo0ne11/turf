@@ -113,7 +113,12 @@ export function createPlaces({P, store, ask, tiles, now}) {
   }
   return {
     // Landmarks known around p right now, and where they came from. Never waits.
-    near(p) { const c = cells[cellOf(p).join('_')]; return {places:c?.places ?? [], from:c?.from ?? null, loading:!!busy}; },
+    near(p) {
+      const [x,y] = cellOf(p), c = cells[x+'_'+y]; if (c) return {places:c.places, from:c.from, loading:!!busy};
+      const around = new Map(); // not loaded yet: use what the neighbours know
+      for (let i=-1;i<2;i++) for (let j=-1;j<2;j++) for (const q of cells[(x+i)+'_'+(y+j)]?.places ?? []) around.set(q.id, q);
+      return {places:[...around.values()], from:null, loading:!!busy};
+    },
     // Loads the square around p if it is missing or old. Resolves to true when something changed.
     async load(p) {
       const [x,y] = cellOf(p), key = x+'_'+y;

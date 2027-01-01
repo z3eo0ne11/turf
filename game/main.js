@@ -3,21 +3,35 @@
 import { CONFIG } from './config.js';
 import { createRules } from './rules.js';
 import { createSession, freshStats } from './session.js';
+import { createPlaces, readTiles } from './places.js';
+import { createHud } from './hud.js';
 
 const clip = self.polygonClipping;
 const $ = id => document.getElementById(id);
 const COL = {turf:'#00907c', trail:'#e0245e'};
 
 // ---------- Saved on this phone only ----------
-const KEY = 'haboob-step1', WORLD = 'haboob-rules-v1';   // KEY holds turf and stats as before; WORLD holds everything newer
+const KEY = 'haboob-step1', WORLD = 'haboob-rules-v1', PLACES = 'haboob-places-v1';   // KEY holds turf and stats as before; WORLD holds everything newer
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const now = () => Date.now();
+
+// Landmarks from OpenStreetMap. The fallback reads the places already in the map's own tiles.
+const places = createPlaces({P:CONFIG.places, now:Date.now, store:{get:() => read(PLACES), set:v => write(PLACES,v)},
+  async ask(query) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), CONFIG.places.timeoutSeconds*1000);
+    try { const a = await fetch(CONFIG.places.endpoint, {method:'POST', body:new URLSearchParams({data:query}), signal:stop.signal}); if (!a.ok) throw new Error('places '+a.status); return await a.json(); }
+    finally { clearTimeout(timer); }
+  },
+  tiles: () => mapReady ? readTiles(map.querySourceFeatures('omt',{sourceLayer:'poi'}), map.querySourceFeatures('omt',{sourceLayer:'landuse'}), CONFIG.places) : []});
+const known = () => game?.pos ? places.near(game.pos).places : [];
+
 let game = openGame();
 function openGame() {
   const old = read(KEY), world = {...createRules(CONFIG,clip).fresh(now()), ...read(WORLD)};
   world.turf = {...world.turf, me: old?.turf || []};
-  return createSession({config:CONFIG, clip, now, world, stats:{...freshStats(), ...old?.stats}});
+  const s = createSession({config:CONFIG, clip, now, places:known, world, stats:{...freshStats(), ...old?.stats}});
+  s.rules.reckon(world); return s;
 }
 const persist = () => {
   write(KEY, {turf:game.world.turf.me, stats:game.stats});
@@ -27,7 +41,7 @@ const persist = () => {
 const fmt = a => a >= 1e6 ? (a/1e6).toFixed(2)+' km²' : Math.round(a).toLocaleString('en-US')+' m²';
 
 // ---------- Moving and claiming ----------
-let draw=null, heading=0, demo=false, running=false, rateUntil=0, lastTick=0;
+let draw=null, heading=0, demo=false, mode='gps', running=false, rateUntil=0, lastTick=0;
 
 function moved(from) { // after every trusted position
   const p = game.pos; if (!p) return;
@@ -37,10 +51,13 @@ function moved(from) { // after every trusted position
   news();
 }
 function news() { // show what just happened
-  for (const e of game.drain()) {
+  const events = game.drain(); if (!events.length) return;
+  for (const e of events) {
     if (e.code==='tangled') say('That loop was too tangled', 'Keep walking to try again.');
     if (e.code==='claimed') claimed(e);
   }
+  if (events.some(e => e.player)) { persist(); paintTurf(); if (events.some(e => e.code==='captured' || e.code==='linked')) chime(); }
+  hud.tell(events);
 }
 function claimed({gain, ring}) {
   persist(); paintTurf(); burst(ring); chime();
@@ -103,7 +120,7 @@ function openMap(center) {
   try { maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js', true); } catch {}
   map = new maplibregl.Map({container:'map', style, center, zoom:17.6, minZoom:15, maxZoom:19.5, pitch:60, maxPitch:65, attributionControl:{compact:true}, dragPan:false, dragRotate:false, keyboard:false, doubleClickZoom:false});
   map.touchZoomRotate.enable({around:'center'}); map.touchZoomRotate.disableRotation(); map.touchPitch.disable(); map.scrollZoom.enable({around:'center'});
-  map.on('style.load', () => { mapReady=true; paintTurf(); });
+  map.on('style.load', () => { mapReady=true; hud.mapReady(); paintTurf(); });
   if (REAL) map.once('style.load', () => Promise.all([import(PBR_URL), import(THREE_URL)]).then(([p,THREE]) => p.attach(map,maplibregl,THREE)).catch(e => console.warn('Classic visuals:',e)));
   let tiles=false;
   map.on('data', e => { if (e.sourceId==='omt' && e.tile) tiles=true; });
@@ -125,7 +142,7 @@ function noStreets() { // still playable without street data
 const geo = (type,coordinates) => ({type:'Feature',properties:{},geometry:{type,coordinates}});
 function paintTurf() {
   $('area').textContent = fmt(game.area());
-  if (mapReady) map.getSource('turf').setData(geo('MultiPolygon',game.turf));
+  if (mapReady) { map.getSource('turf').setData(geo('MultiPolygon',game.turf)); hud.paint(); }
 }
 let burstAt=0;
 function burst(ring) { if (mapReady) { map.getSource('burst').setData(geo('Polygon',[ring])); burstAt=performance.now(); } }
@@ -135,7 +152,7 @@ function say(a,b='') { $('msg').textContent=a; $('sub').textContent=b; }
 function status() {
   if (!game.pos) return;
   if (Date.now() > rateUntil) $('rate').hidden = true;
-  game.tick();
+  game.tick(); news(); places.load(game.pos);
   const {pos, trail, paused} = game, {dist, pathLen} = game.flat;
   const left = game.trailLeft(), a = game.worth();
   const len = pathLen(trail) + (trail.length ? dist(trail[trail.length-1],pos) : 0), active = trail.length>1 && !paused;
@@ -146,11 +163,15 @@ function status() {
     map.getSource('hint').setData(a ? geo('LineString',[pos,trail[0]]) : empty);
   }
   if (!$('rate').hidden) return say('It’s yours. How did closing that feel?','Tap one, or just keep walking.');
-  if (paused) return say('Too fast to claim','Slow to walking speed to start a new trail.');
+  if (paused) return say('Too fast to claim', game.kmh > CONFIG.move.maxSpeedKmh ? `You’re moving at about ${Math.round(game.kmh)} km/h. Claiming pauses above ${CONFIG.move.maxSpeedKmh} km/h.` : 'Good. Keep to walking speed for a few seconds to start a new trail.');
+  const inside = game.lapTarget(); if (inside && mode!=='stick') return say('Neutral landmark on your turf', `Walk a loop around ${inside.name} to capture it.`);
   if (!active) return say(game.home() ? 'You’re home' : 'Start walking', game.home() ? 'Leave your turf to start a new loop.' : 'Go around a block and come back to your trail.');
   if (a) return say('Worth '+fmt(a)+' if you close it now', Math.round(dist(pos,trail[0]))+' m back to your start. '+Math.max(1,Math.ceil(left*CONFIG.loop.trailMinutes))+' min left.');
   say(Math.round(len)+' m of trail', 'Turn a corner to start shaping a loop.');
 }
+
+// ---------- Landmarks, lines and the log ----------
+const hud = createHud({game:() => game, map:() => map, mode:() => mode, now, changed:() => { news(); persist(); paintTurf(); }});
 
 // ---------- Sound ----------
 let ac=null;
@@ -212,12 +233,12 @@ function frame(t) {
   const s=map.project(draw); $('avatar').style.transform=`translate(${s.x-75}px,${s.y-126}px)`;
   hero?.(t,moving,heading-bearing);
   if (mapReady) {
-    if (t-lastTrail>120) { lastTrail=t; map.getSource('trail').setData(game.trail.length>0&&!game.paused&&!game.home() ? geo('LineString',[...game.trail,draw]) : empty); }
+    if (t-lastTrail>120) { lastTrail=t; map.getSource('trail').setData(game.trail.length>0&&!game.paused&&!game.home() ? geo('LineString',[...game.trail,draw]) : game.lap.length>1&&!game.paused ? geo('LineString',[...game.lap,draw]) : empty); }
     const b=(t-burstAt)/1500; if (burstAt && b<1.1) map.setPaintProperty('burst','fill-extrusion-height',b<1?Math.sin(b*Math.PI)*28:0); else if (burstAt) { burstAt=0; map.getSource('burst').setData(empty); }
   }
 }
 requestAnimationFrame(frame);
-setInterval(() => { if (!running) return; const n=Date.now(); if (lastTick && game.pos && n-lastTick<5000) game.stats.seconds += (n-lastTick)/1000; lastTick=n; status(); }, 500);
+setInterval(() => { if (!running) return; const n=Date.now(); if (lastTick && game.pos && n-lastTick<5000) game.stats.seconds += (n-lastTick)/1000; lastTick=n; status(); hud.update(); }, 500);
 setInterval(() => running && persist(), 10000);
 
 // ---------- Start, report, reset ----------
@@ -226,6 +247,7 @@ const wake = async () => { try { lock = await navigator.wakeLock?.request('scree
 document.addEventListener('visibilitychange', () => { if (document.visibilityState==='visible') { if (running) wake(); } else persist(); });
 function begin() {
   running=true; $('start').hidden=true; $('hud').hidden=false; $('panel').hidden=false; wake();
+  game.settle(); game.drain(); persist(); paintTurf(); hud.update(); hud.away();   // work out what happened while the game was closed
   try { ac = new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); } catch {}
 }
 $('goGps').onclick = () => {
@@ -235,17 +257,18 @@ $('goGps').onclick = () => {
   navigator.geolocation.watchPosition(onFix, onGpsError, {enableHighAccuracy:true, maximumAge:0, timeout:20000});
 };
 $('goDemo').onclick = () => {
-  demo=true; begin(); $('stick').hidden=false; $('gps').textContent='Thumb stick';
+  demo=true; mode='stick'; begin(); $('stick').hidden=false; $('gps').textContent='Thumb stick';
   demoPos=CONFIG.demo.start; game.step(demoPos, true); moved(null); paintTurf(); status();
 };
 $('rate').onclick = e => { const r=e.target.dataset.r; if (!r) return; game.stats[r]++; persist(); rateUntil=0; status(); };
 $('menuBtn').onclick = () => {
   const s=game.stats, n=Math.max(1,s.fixes);
-  $('report').value = ['Haboob step 1 report', `Mode now: ${demo?'thumb stick':'GPS'}`, `Time: ${Math.round(s.seconds/60)} min`, `Distance: ${Math.round(s.metres)} m`, `Loops closed: ${s.loops} (${s.demoLoops} by thumb stick)`, `Best loop: ${fmt(s.best)}`, `Felt great / meh / no: ${s.yes} / ${s.meh} / ${s.no}`, `Trails lost: ${s.expired} timed out, ${s.tooFast} too fast`, `GPS accuracy: ${s.fixes?'±'+Math.round(s.accSum/n)+' m average':'not used'}`, `Ignored fixes: ${s.badFixes} of ${s.fixes}`].join('\n');
+  $('report').value = ['Haboob step 1 report', `Mode now: ${demo?'thumb stick':'GPS'}`, `Time: ${Math.round(s.seconds/60)} min`, `Distance: ${Math.round(s.metres)} m`, `Loops closed: ${s.loops} (${s.demoLoops} by thumb stick)`, `Best loop: ${fmt(s.best)}`, `Felt great / meh / no: ${s.yes} / ${s.meh} / ${s.no}`, `Trails lost: ${s.expired} timed out, ${s.tooFast} too fast`, `GPS accuracy: ${s.fixes?'±'+Math.round(s.accSum/n)+' m average':'not used'}`, `Ignored fixes: ${s.badFixes} of ${s.fixes}`,
+    `Landmarks known here: ${known().length} (${({osm:'OpenStreetMap server',tiles:'map tiles'})[game.pos && places.near(game.pos).from] ?? 'not loaded yet'})`, `Mine: ${Object.values(game.world.landmarks).filter(m => m.owner==='me').length} landmarks, ${game.world.links.length} supply lines`, `Supplies: ${Math.floor(game.world.supplies.me ?? 0)}, ${(game.world.rate.me ?? 0).toFixed(1)} an hour`].join('\n');
   $('menu').hidden=false;
 };
 $('back').onclick = () => $('menu').hidden=true;
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('report').value); $('copy').textContent='Copied'; } catch { $('report').focus(); $('report').select(); $('copy').textContent='Select the text and copy it'; } setTimeout(()=>$('copy').textContent='Copy report',2500); };
 let sure=0;
-$('reset').onclick = () => { if (Date.now()-sure>4000) { sure=Date.now(); $('reset').textContent='Tap again to erase'; setTimeout(()=>$('reset').textContent='Erase my turf and stats',4000); return; }
+$('reset').onclick = () => { if (Date.now()-sure>4000) { sure=Date.now(); $('reset').textContent='Tap again to erase'; setTimeout(()=>$('reset').textContent='Erase my turf, landmarks and stats',4000); return; }
   game.erase(); persist(); paintTurf(); rateUntil=0; status(); $('menu').hidden=true; };

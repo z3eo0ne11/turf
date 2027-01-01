@@ -1,0 +1,42 @@
+/* Landmarks, supply lines and the log. Colours and plates follow the page's own style. */
+:root{--rival:#6a3fa0;--free:#8a5a3c}
+#left{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#supplies{padding:7px 14px;font-size:15px;font-variant-numeric:tabular-nums}
+#supplies b{font-size:19px}
+#logBtn{pointer-events:auto;margin-top:8px;background:var(--wine);color:var(--paper);float:right;clear:both;position:relative}
+#logBtn i{position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--trail);color:#fff;font:700 14px/24px Cairo,system-ui,sans-serif}
+#here{display:flex;width:100%;align-items:center;gap:10px;margin-bottom:10px;padding:6px 14px;text-align:start;background:var(--turf);color:#fff;font-size:16px;line-height:1.25}
+#here.free{background:var(--free)}#here.rival{background:var(--rival)}
+#here span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.lm{--c:var(--free);display:flex;flex-direction:column;align-items:center;min-height:0;padding:0;background:none;border-radius:12px;touch-action:manipulation}
+.lm.me{--c:var(--turf)}.lm.rival{--c:var(--rival)}
+.lm .ring{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:conic-gradient(var(--sun) calc(var(--s)*1%),#3a162099 0);box-shadow:0 2px 0 #3a162066}
+.lm.free .ring{background:#fff4e0}
+.lm .ring>span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--c);color:#fff}
+.lm svg{width:22px;height:22px;fill:currentColor}
+.lm .stem{width:4px;height:12px;background:var(--c);border-radius:0 0 3px 3px}
+.lm .nm{order:-1;max-width:130px;margin-bottom:3px;padding:1px 8px;border-radius:9px;background:var(--paper);color:var(--ink);font:700 13px/1.35 Cairo,system-ui,sans-serif;text-align:center}
+.lm.far .nm{display:none}.lm.far .ring{width:34px;height:34px}.lm.far .ring>span{width:26px;height:26px}.lm.far svg{width:16px;height:16px}
+
+#toast{position:fixed;z-index:7;left:12px;right:12px;top:34%;max-width:440px;margin:auto;padding:12px 16px;border-radius:16px;background:var(--paper);color:var(--ink);box-shadow:0 4px 18px #3a162055}
+#toast.loss{background:#7d1433;color:#fff}
+#toast b{display:block;font-size:18px;line-height:1.3}#toast p{margin:2px 0 0;font-size:15px}
+
+#sheet{position:fixed;z-index:8;left:0;right:0;bottom:0;max-height:76%;overflow:auto;padding:18px 18px calc(22px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:var(--paper);color:var(--ink);box-shadow:0 -6px 30px #3a162055;-webkit-overflow-scrolling:touch}
+#sheet h2{margin:0 52px 0 0;font:400 30px/1.15 Lalezar,Cairo,sans-serif}
+#sheet .x{position:absolute;top:12px;right:12px;width:48px;padding:0;background:#f0d6ae;font-size:22px}
+#sheet p{margin:4px 0 0}
+#sheet .owner{display:inline-block;margin:10px 0 0;padding:3px 12px;border-radius:10px;background:var(--free);color:#fff;font-weight:700}
+#sheet .owner.me{background:var(--turf)}#sheet .owner.rival{background:var(--rival)}
+#sheet .bar{height:12px;margin:12px 0 4px;border-radius:6px;background:#ecd3ae;overflow:hidden}
+#sheet .bar i{display:block;height:100%;background:var(--sun)}
+#sheet h3{margin:16px 0 4px;font-size:17px}
+#sheet ul{margin:0;padding:0;list-style:none}
+#sheet li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #e6c997}
+#sheet li>div{flex:1;min-width:0}
+#sheet li small{display:block;font-size:14px;color:#6b4433}
+#sheet li button{background:var(--turf);color:#fff}
+#sheet li.loss b{color:#a3123f}
+#sheet .wide{width:100%;margin-top:14px}
+@media(max-width:340px){.lm .nm{max-width:100px}}

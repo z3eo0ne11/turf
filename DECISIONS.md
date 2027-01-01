@@ -44,3 +44,10 @@ Choices made while building landmarks, supply lines and decay. The simplest opti
 - **Jumps.** Anything over 200 km/h is thrown away and never counts as movement, a visit or a claim. If the GPS then stays at the new spot for 10 seconds, the old spot was the mistake: the game moves there, drops the open trail and does not count the distance.
 - **While paused nothing counts:** no trail, no capture, no recharge, no linking.
 - **Step data: not used, because browsers do not offer it.** Web pages have no step counter on iPhone or Android. Motion sensors could only guess steps and would need another permission prompt. A native app could pass steps into `session.fix()` later.
+
+## Interface
+- **Losses stay marked until you open the log.** If anything was lost while the game was closed, the log opens by itself as "While you were away".
+- **Turf inside a working triangle is brighter** than the rest of the triangle, so you can see which land earns.
+- **Lines show faintly through buildings,** like the trail does in the PBR look.
+- **Landmark names come from OpenStreetMap and are only ever shown as text,** so a name cannot inject code.
+- **The Report screen also lists landmarks, lines and supplies.** It still contains no location and no place names.

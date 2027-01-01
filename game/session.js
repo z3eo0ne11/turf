@@ -71,12 +71,13 @@ export function createSession({config:C, clip, now, world, stats, places=() => [
     linkOptions: id => rules.linkOptions(world, me, id, standing()),
     link(a, b) { const done = rules.link(world, me, a, b, standing(), now()); note(...done.events); return done; },
     trailLeft: () => 1-(now()-trailStart)/(C.loop.trailMinutes*6e4),   // 1 to 0
-    tick() { if (pos && 1-(now()-trailStart)/(C.loop.trailMinutes*6e4) <= 0) dropTrail('expired'); const e = rules.settle(world, now()); if (e.length) note(...e); },
+    settle() { const e = rules.settle(world, now()); if (e.length) note(...e); },
+    tick() { if (pos && 1-(now()-trailStart)/(C.loop.trailMinutes*6e4) <= 0) dropTrail('expired'); this.settle(); },
     worth() { // what closing the trail right now would claim
       const loop=[...trail,pos]; return trail.length>1 && !mover.paused ? loopArea(loop, g, C.loop) : 0;
     },
     erase() { // start again: turf and stats
-      Object.assign(world, rules.fresh(now())); Object.assign(stats, freshStats());
+      Object.assign(world, rules.fresh(now())); Object.assign(stats, freshStats()); world.seen = 0;
       note(); lap = []; trail = pos ? [pos] : []; trailStart = now();
     },
     drain() { const q=queue; queue=[]; return q; }

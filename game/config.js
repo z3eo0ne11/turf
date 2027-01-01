@@ -63,6 +63,13 @@ export const CONFIG = {
 
   log: { max: 100 },            // entries kept
 
+  hud: {
+    markers: 40,                // nearest landmarks drawn
+    nameWithin: 450,            // metres: farther ones show no name
+    hintWithin: 120,            // metres: the panel mentions a landmark you could capture
+    toastSeconds: 8
+  },
+
   test: {                       // dev builds only
     walk: { kmh: 5, warp: 10 }, // warp: simulated seconds per real second
     drive: { kmh: 40, warp: 2 },
