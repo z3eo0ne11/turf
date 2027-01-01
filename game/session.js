@@ -42,6 +42,7 @@ export function createSession({config:C, clip, now, world, stats, places=() => [
     const s = stepTrail(trail, p, pointIn(mine,p), g, C.loop);
     trail = s.trail; if (s.restart) trailStart = now();
     if (s.loop) claim(s.loop, remote); else if (!remote) walkLap();
+    if (!remote) { const e = rules.visit(world, me, pos, now()); if (e.length) note(...e); }
   }
   function dropTrail(why) { if (trail.length > 1) stats[why]++; trail = pos ? [pos] : []; trailStart = now(); }
 

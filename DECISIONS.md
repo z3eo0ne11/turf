@@ -30,3 +30,10 @@ Choices made while building landmarks, supply lines and decay. The simplest opti
 - **Landmark claims count as your turf,** so a bare triangle earns a little from its three corners.
 - **The whole loop outline can cut a line,** including the short closing piece between the last step and the trail.
 - **Your own loops never cut your own lines.**
+
+## Decay
+- **Strength is never stored.** Only the time of the last visit is. Strength, time left and the exact moment of turning neutral are worked out from it.
+- **A visit just before 72 hours saves it; at 72 hours it is too late** and the landmark must be captured again.
+- **Recapturing starts at 100%** with a new 75 m claim.
+- **Land the claim took from a rival does not return to them** when the landmark turns neutral. It becomes free land.
+- **If the phone's clock is set back,** nothing is earned or lost until it catches up. A player can still cheat by changing the clock; only a server can fix that.

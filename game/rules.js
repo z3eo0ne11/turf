@@ -125,10 +125,29 @@ export function createRules(C, clip) {
     for (const p in w.rate) w.supplies[p] = (w.supplies[p] ?? 0) + w.rate[p]*(until-w.at)/HOUR;
     w.at = until;
   }
-  // Brings the world up to now. Call it before anything else happens, however long the game was closed.
+
+  // ---------- Decay ----------
+  const LIFE = C.landmark.decayHours*HOUR;
+  const endsAt = m => m.touchedAt+LIFE;                                          // when it turns neutral
+  const strength = (m, now) => Math.max(0, Math.min(1, (endsAt(m)-now)/LIFE));   // 1 to 0
+  // Brings the world up to now: pays supplies and turns unvisited landmarks neutral, each at its own moment.
+  // Call it before anything else happens, however long the game was closed.
   function settle(w, now) {
-    if (now > w.at) earn(w, now);
-    return [];
+    const events = [];
+    for (;;) {
+      const due = Object.values(w.landmarks).filter(m => endsAt(m) <= now).sort((a,b) => endsAt(a)-endsAt(b))[0];
+      const until = due ? endsAt(due) : now; if (until > w.at) earn(w, until);
+      if (!due) return events;
+      const before = w.rate[due.owner] ?? 0, links = dropLinks(w, due.id);
+      delete w.landmarks[due.id]; reckon(w);                                      // its 75 m claim goes with it; loops stay
+      events.push(report(w, {code:'neutral', player:due.owner, landmark:brief(due), links})); slower(w, due.owner, before, events);
+    }
+  }
+  // The player is standing at p: recharge what they own there.
+  function visit(w, player, p, now) {
+    const events = settle(w, now);
+    for (const m of owned(w, player)) if (gapTo(m,p) <= C.landmark.visitRadius) { const was = strength(m, w.at); m.touchedAt = w.at; if (was < .99) events.push({code:'recharged', t:w.at, player, landmark:brief(m), was}); }
+    return events;
   }
 
   // ---------- Actions ----------
@@ -162,5 +181,5 @@ export function createRules(C, clip) {
   function hits(ring, a, b) { const g = flat(a), A=g.xy(a), B=g.xy(b), m = ring.map(g.xy); return m.some((q,i) => i && touch(m[i-1],q,A,B)); }
   function slower(w, player, before, events) { const now = w.rate[player] ?? 0; if (before-now > .05) events.push(report(w, {code:'income', player, from:before, to:now})); }
 
-  return {fresh, settle, reckon, turfOf, area, landmarks, claimLoop, link, whyNot, linkOptions, linksOf, triangles, paying, gapTo};
+  return {fresh, settle, reckon, turfOf, area, landmarks, claimLoop, link, whyNot, linkOptions, linksOf, triangles, paying, gapTo, visit, strength, endsAt};
 }
