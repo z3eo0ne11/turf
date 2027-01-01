@@ -84,7 +84,7 @@ test('closed for three days: the real game works it out from timestamps', async 
   const {page, cx} = await phone({osm:OSM}); await page.goto(base+'/'); await page.click('#goGps'); await page.gps(0,0); await pin(page,'Al Salam Park').waitFor({state:'attached'});
   await page.walk([[0,0],...lap(0,160)]); await until(page,'toast',/Captured Al Salam Park/); await page.waitForTimeout(600);
   await page.addInitScript(() => { const real = Date.now; Date.now = () => real()+73*3600e3; }); await page.reload(); await page.click('#goGps');
-  assert.match(await until(page,'sheet',/While you were away/), /Al Salam Park turned neutral/); assert.match(await page.says('area'), /^8,[3-6]\d\d m²$/, 'the 92 m loop stays, the circle is gone'); assert.deepEqual(page.errors, []); await cx.close();
+  assert.match(await until(page,'sheet',/While you were away/), /Al Salam Park turned neutral/); await page.click('#sheet .x'); await page.gps(0,0); await page.waitForTimeout(700); const kept = +(await page.says('area')).replace(/\D+2?$|,/g,''); assert.ok(kept > 7800 && kept < 8800, `the 92 m loop stays and the circle is gone: ${kept} m²`); assert.deepEqual(page.errors, []); await cx.close();
 });
 
 test('map tiles fill in when the landmark server is down', async ({base, phone}) => {

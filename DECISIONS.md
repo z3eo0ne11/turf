@@ -51,3 +51,11 @@ Choices made while building landmarks, supply lines and decay. The simplest opti
 - **Lines show faintly through buildings,** like the trail does in the PBR look.
 - **Landmark names come from OpenStreetMap and are only ever shown as text,** so a name cannot inject code.
 - **The Report screen also lists landmarks, lines and supplies.** It still contains no location and no place names.
+
+## Test mode
+- **"Dev build" is a setting,** because the site has no build step: `build: 'dev'` in `game/config.js`. In a release build the button never appears and the file is never downloaded. It is on in this branch so it can be tried on a phone.
+- **Test mode has its own save and its own clock.** It cannot touch real turf or stats. "Start the test over" erases only the test save.
+- **Simulated walking sends real-looking GPS fixes** through the same filter as the phone's GPS. Time runs 10 times faster while walking, so 5 km/h crosses the screen quickly but still counts as 5 km/h.
+- **The rival walks its loop on screen** and the loop must close under the same rules as yours. It can take turf, landmarks and lines. It never links landmarks.
+- **Skipping the clock also ends an open trail,** because trails last 30 minutes.
+- **The six test landmarks are made up.** They exist so everything can be tried anywhere, even where OpenStreetMap has nothing nearby.

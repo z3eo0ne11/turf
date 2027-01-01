@@ -85,7 +85,7 @@ export const CONFIG = {
     jumpMetres: 3000,
     rivalSpeed: 14,             // m/s on screen
     sample: [                   // made-up landmarks: name, kind, metres east and north of you
-      ['Test Park', 'park', 0, 320], ['Test Mall', 'mall', -280, -160], ['Test Museum', 'landmark', 280, -160],  // a triangle
+      ['Test Park', 'park', 0, 320], ['Test Mall', 'mall', -270, -150], ['Test Museum', 'landmark', 280, -160],  // a triangle
       ['Test Plaza', 'plaza', 0, 0],                                    // in its middle, for overlapping triangles
       ['Test Market', 'market', 620, 100],                              // to the side, for crossing lines
       ['Test Fort (too far to link)', 'landmark', 0, -1800]
