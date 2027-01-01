@@ -59,6 +59,8 @@ export function createSession({config:C, clip, now, world, stats, places=() => [
       stats.fixes++; stats.accSum += f.accuracy;
       const m = mover.fix(f);
       if (m.kind==='weak' || m.kind==='ignored') { stats.badFixes++; return m; }
+      if (m.kind==='jump') { stats.badFixes++; note({code:'jump', metres:m.metres}); return m; }
+      if (m.kind==='moved') { trail = []; lap = []; pos = null; }
       if (m.kind==='fast' && m.started) dropTrail('tooFast');
       if (m.resumed) trail = [];
       step(m.p);

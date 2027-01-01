@@ -37,3 +37,10 @@ Choices made while building landmarks, supply lines and decay. The simplest opti
 - **Recapturing starts at 100%** with a new 75 m claim.
 - **Land the claim took from a rival does not return to them** when the landmark turns neutral. It becomes free land.
 - **If the phone's clock is set back,** nothing is earned or lost until it catches up. A player can still cheat by changing the clock; only a server can fix that.
+
+## Movement check
+- **The limit is now exactly 15 km/h.** It was 4.2 m/s (15.12 km/h).
+- **Two speed sources.** The phone's own speed reading is used as it is. Speed worked out from positions allows for half the GPS error, so from positions alone the pause starts around 16 to 17 km/h. This stops false alarms while walking.
+- **Jumps.** Anything over 200 km/h is thrown away and never counts as movement, a visit or a claim. If the GPS then stays at the new spot for 10 seconds, the old spot was the mistake: the game moves there, drops the open trail and does not count the distance.
+- **While paused nothing counts:** no trail, no capture, no recharge, no linking.
+- **Step data: not used, because browsers do not offer it.** Web pages have no step counter on iPhone or Android. Motion sensors could only guess steps and would need another permission prompt. A native app could pass steps into `session.fix()` later.
