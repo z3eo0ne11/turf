@@ -20,3 +20,13 @@ Choices made while building landmarks, supply lines and decay. The simplest opti
 - **Laps.** Inside your own turf the game draws no trail, so a neutral landmark in there could never be enclosed. Near one (200 m), your steps are tracked as a lap with the same loop rules. Laps only capture landmarks.
 - **Looping a landmark you already own does not recharge it.** The brief says no remote recharge, and a loop can be far from the landmark.
 - **The normal thumb stick claims turf as before but cannot capture, visit or link landmarks.** That would be remote play. Test mode can do everything.
+
+## Supply lines
+- **Rate: 1 supply per hour for every 1,000 m² of turf inside a triangle.** The brief gave no number. Change `supplies` in the config.
+- **Income runs continuously,** not in hourly jumps. A triangle cut after 59 minutes still pays for 59 minutes, and nothing after that.
+- **Distances between landmarks are centre to centre.** Only your own 40 m check uses the edge.
+- **No link may cross any other link, a rival's included.** Running through a linked landmark, or on top of another link, also counts as crossing. Meeting at a shared landmark does not.
+- **Rival links would block yours,** but the test rival never makes links.
+- **Landmark claims count as your turf,** so a bare triangle earns a little from its three corners.
+- **The whole loop outline can cut a line,** including the short closing piece between the last step and the trail.
+- **Your own loops never cut your own lines.**

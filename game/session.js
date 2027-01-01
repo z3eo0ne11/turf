@@ -9,16 +9,17 @@ export const freshStats = () => ({seconds:0, metres:0, loops:0, best:0, yes:0, m
 // now: () => milliseconds. places: () => landmarks near here. world and stats are changed in place.
 export function createSession({config:C, clip, now, world, stats, places=() => [], me='me'}) {
   const rules = createRules(C, clip), mover = createMover(C.move);
-  let g=null, pos=null, trail=[], trailStart=0, lap=[], mine=rules.turfOf(world, me), queue=[];
+  let g=null, pos=null, posAt=0, trail=[], trailStart=0, lap=[], mine=rules.turfOf(world, me), queue=[];
 
   const note = (...events) => { queue.push(...events); mine = rules.turfOf(world, me); };
   const area = () => g ? g.multiArea(mine) : 0;
 
   // remote: the position is not a real visit (the thumb stick), so landmarks are left alone.
+  const standing = () => pos && !mover.paused && now()-posAt <= C.move.freshSeconds*1000 ? pos : null;
   function claim(loop, remote) {
     const before = area(), ring = [...loop, loop[0]];
     const done = rules.claimLoop(world, me, ring, remote ? [] : places(), now());
-    if (!done.ok) return note({code:'tangled'});
+    if (!done.ok) return note({code:'tangled'}, ...done.events);
     note();
     const gain = Math.max(0, area()-before);
     stats.loops++; if (remote) stats.demoLoops++; stats.best = Math.max(stats.best, Math.round(gain));
@@ -36,7 +37,7 @@ export function createSession({config:C, clip, now, world, stats, places=() => [
   function step(p, remote=false) { // p is a trusted position
     g ??= flat(p);
     if (pos) stats.metres += g.dist(pos,p);
-    pos = p;
+    pos = p; posAt = remote ? -Infinity : now();
     if (mover.paused) { lap = []; return; }
     const s = stepTrail(trail, p, pointIn(mine,p), g, C.loop);
     trail = s.trail; if (s.restart) trailStart = now();
@@ -62,8 +63,12 @@ export function createSession({config:C, clip, now, world, stats, places=() => [
       step(m.p);
       return m;
     },
+    // Where the player really is right now, or null: too fast, too old, or only the thumb stick.
+    standing,
+    linkOptions: id => rules.linkOptions(world, me, id, standing()),
+    link(a, b) { const done = rules.link(world, me, a, b, standing(), now()); note(...done.events); return done; },
     trailLeft: () => 1-(now()-trailStart)/(C.loop.trailMinutes*6e4),   // 1 to 0
-    tick() { if (pos && 1-(now()-trailStart)/(C.loop.trailMinutes*6e4) <= 0) dropTrail('expired'); },
+    tick() { if (pos && 1-(now()-trailStart)/(C.loop.trailMinutes*6e4) <= 0) dropTrail('expired'); const e = rules.settle(world, now()); if (e.length) note(...e); },
     worth() { // what closing the trail right now would claim
       const loop=[...trail,pos]; return trail.length>1 && !mover.paused ? loopArea(loop, g, C.loop) : 0;
     },
