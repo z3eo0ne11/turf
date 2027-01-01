@@ -46,6 +46,59 @@ test('landmarks: load, refuse, capture, card, link, triangle, income', async ({b
   assert.deepEqual(page.errors, []); await cx.close();
 });
 
+const until = async (page, id, pattern, seconds=60) => { for (let i=0;i<seconds*4;i++) { const s = await page.says(id).catch(() => ''); if (pattern.test(s) && await page.locator('#'+id).isVisible()) return s; await page.waitForTimeout(250); } assert.fail(`#${id} never said ${pattern}: "${await page.says(id)}"`); };
+const tool = async (page, name) => { if (await page.locator('#test').isHidden()) await page.click('#testBtn'); await page.locator('#test').getByRole('button', {name, exact:true}).click(); };
+const quiet = async page => { if (await page.locator('#rate').isVisible()) await page.click('[data-r=yes]'); await page.waitForTimeout(600); };
+const supplies = async page => { const m = (await page.says('supplies')).match(/^([\d,]+) supplies · \+([\d.]+)\/h/); return {have:+m[1].replace(',',''), rate:+m[2]}; };
+const linkTo = async (page, name) => { await page.locator('#sheet li', {hasText:name}).getByRole('button', {name:'Link', exact:true}).click(); await page.waitForTimeout(400); };
+
+test('test mode: the whole game on one phone', async ({base, phone}) => {
+  const {page, cx} = await phone({osm:{elements:[]}});
+  await page.goto(base+'/'); await page.click('#goTest'); await until(page,'toast',/Test mode/); await tool(page,'Add 6 test landmarks'); await until(page,'toast',/6 test landmarks/); await page.shot('test-panel');
+  const order = ['Test Plaza','Test Museum','Test Park','Test Mall'];
+  await tool(page,'Capture nearest'); await until(page,'toast',/Captured Test Plaza/); await quiet(page); await until(page,'here',/You’re at Test Plaza/);
+  const got = ['Test Plaza'];
+  for (let i=0;i<3;i++) { await tool(page,'Capture nearest'); const name = (await until(page,'toast',/Walking a loop around/)).match(/around (.*?)Watch/)[1]; await until(page,'toast',new RegExp('Captured '+name),90); await quiet(page); await until(page,'here',new RegExp('You’re at '+name)); got.push(name); }
+  assert.deepEqual([...got].sort(), [...order].sort());
+  const last = got[3]; await page.click('#here'); for (const n of got.slice(0,3)) await linkTo(page,n); await page.click('#sheet .x');   // three lines from here
+  const go = async name => { await page.locator('.lm',{hasText:name}).evaluate(b => b.click()); await page.locator('#sheet').getByRole('button',{name:'Walk me there'}).click(); await until(page,'here',new RegExp('You’re at '+name),90); await page.click('#here'); };
+  await go(got[2]); await linkTo(page,got[1]); await linkTo(page,got[0]); await page.click('#sheet .x');
+  await go(got[1]); await linkTo(page,got[0]); await until(page,'toast',/Triangle closed/); await page.click('#sheet .x');       // now all six lines: one triangle and three inside it
+  let s = await supplies(page); assert.ok(s.rate > 20 && s.rate < 30, 'overlaps paid once: '+s.rate); await page.waitForTimeout(500); await page.shot('test-triangles');
+  await tool(page,'+1 h'); await page.waitForTimeout(700); let n = await supplies(page); assert.ok(Math.abs(n.have-s.have-s.rate) <= 2, `one hour paid ${n.have-s.have}, rate ${s.rate}`);
+  await tool(page,'+24 h'); await page.waitForTimeout(700); await page.locator('.lm',{hasText:got[0]}).evaluate(b => b.click()); await until(page,'sheet',/6[5-7]% strength. Neutral in 1 d 2[2-3] h/); await page.shot('test-decay'); await page.click('#sheet .x');
+  await tool(page,'Cuts my line'); await until(page,'toast',/A rival is walking a loop across/); await until(page,'toast',/Supply line cut: .*A rival’s loop crossed it/); await page.shot('test-cut'); n = await supplies(page); assert.ok(n.rate <= s.rate); // an inner line: the big triangle still covers the same turf
+  await tool(page,'Takes nearest landmark of mine'); await until(page,'toast',/Lost Test .*took the 75 m claim/); await page.waitForTimeout(600); await page.shot('test-lost'); n = await supplies(page); assert.ok(n.rate < s.rate, 'income fell with the landmark');
+  await tool(page,'Takes my turf'); await until(page,'toast',/Lost [\d,]+ m² of turf/);
+  await tool(page,'GPS jump'); await until(page,'toast',/GPS jump ignored.*3.0 km away/);
+  await tool(page,'Walking 5 km/h'); if (await page.locator('#test').isVisible()) await page.click('#testBtn'); await page.stick([[0,1,3500]]); await until(page,'msg',/Too fast to claim/); assert.match(await page.says('sub'), /about 4\d km\/h. Claiming pauses above 15 km\/h/); await page.shot('test-fast');
+  await tool(page,'+72 h'); await until(page,'toast',/turned neutral.*Nobody visited it for 72 hours/); n = await supplies(page); assert.equal(n.rate, 0); assert.equal(await page.locator('.lm.me').count(), 0);
+  await page.reload(); await page.click('#goTest'); const log = await until(page,'sheet',/While you were away/); for (const w of [/turned neutral/,/Supply line cut/,/A rival closed a loop/,/2027|\d\d:\d\d/]) assert.match(log, w); await page.shot('test-away');
+  await page.click('#sheet .x'); await page.waitForTimeout(700); assert.equal(await page.locator('#logBtn i').isVisible(), false, 'all losses read');
+  assert.equal(await page.evaluate(() => [localStorage['haboob-step1'], localStorage['haboob-rules-v1']].map(v => v ?? null).join()), ',', 'the real save was never touched');
+  await tool(page,'Start the test over'); await page.waitForTimeout(1500); await page.click('#goTest'); await page.waitForTimeout(1000); assert.equal(await page.says('area'), '0 m²');
+  assert.deepEqual(page.errors, []); await cx.close();
+});
+
+test('closed for three days: the real game works it out from timestamps', async ({base, phone}) => {
+  const {page, cx} = await phone({osm:OSM}); await page.goto(base+'/'); await page.click('#goGps'); await page.gps(0,0); await pin(page,'Al Salam Park').waitFor({state:'attached'});
+  await page.walk([[0,0],...lap(0,160)]); await until(page,'toast',/Captured Al Salam Park/); await page.waitForTimeout(600);
+  await page.addInitScript(() => { const real = Date.now; Date.now = () => real()+73*3600e3; }); await page.reload(); await page.click('#goGps');
+  assert.match(await until(page,'sheet',/While you were away/), /Al Salam Park turned neutral/); assert.match(await page.says('area'), /^8,[3-6]\d\d m²$/, 'the 92 m loop stays, the circle is gone'); assert.deepEqual(page.errors, []); await cx.close();
+});
+
+test('map tiles fill in when the landmark server is down', async ({base, phone}) => {
+  const {page, cx} = await phone({osm:null}); await page.goto(base+'/'); await page.click('#goGps'); await page.gps(0,0);
+  let names = []; for (let i=0;i<300 && !names.length;i++) { await page.waitForTimeout(250); await page.gps(0,0,.25); names = await page.locator('.lm .nm').allTextContents(); }
+  assert.deepEqual(names.sort(), ['Tile Museum','Tile Park']); await page.click('#menuBtn'); assert.match(await page.inputValue('#report'), /Landmarks known here: 2 \(map tiles\)/); assert.deepEqual(page.errors, []); await cx.close();
+});
+
+test('the thumb stick cannot touch landmarks, and a release build has no test mode', async ({base, phone}) => {
+  const {page, cx} = await phone({osm:OSM}); await cx.route('**/game/config.js', async r => { const a = await r.fetch(); r.fulfill({response:a, body:(await a.text()).replace("build: 'dev'","build: 'release'")}); });
+  const asked = []; page.on('request', r => asked.push(r.url())); await page.goto(base+'/'); await page.waitForTimeout(800); assert.equal(await page.locator('#goTest').count(), 0);
+  await page.click('#goDemo'); await pin(page,'Al Salam Park').waitFor({state:'attached'}); await page.locator('.lm',{hasText:'Al Salam Park'}).evaluate(b => b.click()); assert.match(await page.says('sheet'), /thumb stick cannot capture/); assert.ok(!asked.some(u => u.includes('testmode'))); assert.deepEqual(page.errors, []); await cx.close();
+});
+
 const city = await start(); let failed = 0;
 for (const t of tests.filter(t => !only || t.name.includes(only))) {
   const began = Date.now();

@@ -14,28 +14,30 @@ const COL = {turf:'#00907c', trail:'#e0245e'};
 const KEY = 'haboob-step1', WORLD = 'haboob-rules-v1', PLACES = 'haboob-places-v1';   // KEY holds turf and stats as before; WORLD holds everything newer
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const now = () => Date.now();
+let test = null;                                   // the test mode, in dev builds only
+const own = k => test ? k+'-test' : k;             // test mode has its own save, so it can never touch real turf
+const now = () => Date.now() + (test?.shift ?? 0); // test mode can skip the clock
 
 // Landmarks from OpenStreetMap. The fallback reads the places already in the map's own tiles.
 const places = createPlaces({P:CONFIG.places, now:Date.now, store:{get:() => read(PLACES), set:v => write(PLACES,v)},
   async ask(query) {
-    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), CONFIG.places.timeoutSeconds*1000);
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), (CONFIG.places.timeoutSeconds+5)*1000);
     try { const a = await fetch(CONFIG.places.endpoint, {method:'POST', body:new URLSearchParams({data:query}), signal:stop.signal}); if (!a.ok) throw new Error('places '+a.status); return await a.json(); }
     finally { clearTimeout(timer); }
   },
   tiles: () => mapReady ? readTiles(map.querySourceFeatures('omt',{sourceLayer:'poi'}), map.querySourceFeatures('omt',{sourceLayer:'landuse'}), CONFIG.places) : []});
-const known = () => game?.pos ? places.near(game.pos).places : [];
+const known = () => game?.pos ? [...places.near(game.pos).places, ...(test?.places ?? [])] : [];
 
 let game = openGame();
 function openGame() {
-  const old = read(KEY), world = {...createRules(CONFIG,clip).fresh(now()), ...read(WORLD)};
+  const old = read(own(KEY)), world = {...createRules(CONFIG,clip).fresh(now()), ...read(own(WORLD))};
   world.turf = {...world.turf, me: old?.turf || []};
   const s = createSession({config:CONFIG, clip, now, places:known, world, stats:{...freshStats(), ...old?.stats}});
   s.rules.reckon(world); return s;
 }
 const persist = () => {
-  write(KEY, {turf:game.world.turf.me, stats:game.stats});
-  write(WORLD, {...game.world, turf:{...game.world.turf, me:undefined}});
+  write(own(KEY), {turf:game.world.turf.me, stats:game.stats});
+  write(own(WORLD), {...game.world, turf:{...game.world.turf, me:undefined}});
 };
 
 const fmt = a => a >= 1e6 ? (a/1e6).toFixed(2)+' km²' : Math.round(a).toLocaleString('en-US')+' m²';
@@ -171,7 +173,7 @@ function status() {
 }
 
 // ---------- Landmarks, lines and the log ----------
-const hud = createHud({game:() => game, map:() => map, mode:() => mode, now, changed:() => { news(); persist(); paintTurf(); }});
+const hud = createHud({game:() => game, map:() => map, mode:() => mode, now, walkTo:q => test?.walkTo(q), changed:() => { news(); persist(); paintTurf(); }});
 
 // ---------- Sound ----------
 let ac=null;
@@ -217,6 +219,7 @@ let prev=0, idle=0, lastTrail=0;
 function frame(t) {
   requestAnimationFrame(frame);
   const dt=Math.min(.1,(t-prev)/1000); prev=t;
+  test?.frame(dt, stick, bearing);
   const {pos} = game;
   if (!running || !pos || !map) return;
   const {xy, ll, dist} = game.flat;
@@ -225,7 +228,7 @@ function frame(t) {
     demoPos=ll([m[0]+x*CONFIG.demo.speed*dt, m[1]+y*CONFIG.demo.speed*dt]);
     if (dist(demoPos,pos)>1.2) { game.step(demoPos, true); moved(pos); }
   }
-  const at=game.pos, gap=dist(draw,at), moving=gap>.4, e=1-Math.exp(-dt*(demo?9:2.2));
+  const at=game.pos, gap=dist(draw,at), moving=gap>.4, e=1-Math.exp(-dt*(mode==='gps'?2.2:9));
   draw = gap>150 ? at : [draw[0]+(at[0]-draw[0])*e, draw[1]+(at[1]-draw[1])*e];
   if (!moving && Math.abs(map.getBearing()-((bearing+180)%360+360)%360+180)<.1 && t-burstAt>1600 && ++idle%4) return; // rest the battery
   const h=map.getContainer().clientHeight;
@@ -260,6 +263,15 @@ $('goDemo').onclick = () => {
   demo=true; mode='stick'; begin(); $('stick').hidden=false; $('gps').textContent='Thumb stick';
   demoPos=CONFIG.demo.start; game.step(demoPos, true); moved(null); paintTurf(); status();
 };
+if (CONFIG.build==='dev') { // never offered in a release build, and the file is never downloaded there
+  const b = document.createElement('button'); b.className='alt'; b.id='goTest'; b.textContent='Test mode (separate save)'; $('goDemo').after(b);
+  b.onclick = async () => {
+    const {createTest} = await import('./testmode.js');
+    test = createTest({C:CONFIG, $, hud, read, write, game:() => game, map:() => map, mapReady:() => mapReady, fix:onFix, now, news,
+      restart() { draw = null; game = openGame(); }, save() { persist(); paintTurf(); hud.update(); }});
+    mode='test'; game = openGame(); begin(); $('stick').hidden=false; test.start();
+  };
+}
 $('rate').onclick = e => { const r=e.target.dataset.r; if (!r) return; game.stats[r]++; persist(); rateUntil=0; status(); };
 $('menuBtn').onclick = () => {
   const s=game.stats, n=Math.max(1,s.fixes);

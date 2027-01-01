@@ -28,7 +28,7 @@ export function createRules(C, clip) {
   const minus = (a, b) => a.length ? shape('difference', a, b) ?? a : a;
   const area = mp => mp.length ? flat(mp[0][0][0]).multiArea(mp) : 0;
   function circle(p) {
-    const g = flat(p), n = 48, r = [];
+    const g = flat(p), n = C.landmark.claimPoints, r = [];
     for (let i=0;i<=n;i++) { const a = (i%n)*2*Math.PI/n; r.push(g.ll([Math.cos(a)*C.landmark.claimRadius, Math.sin(a)*C.landmark.claimRadius])); }
     return [[r]];
   }
@@ -146,7 +146,7 @@ export function createRules(C, clip) {
   // The player is standing at p: recharge what they own there.
   function visit(w, player, p, now) {
     const events = settle(w, now);
-    for (const m of owned(w, player)) if (gapTo(m,p) <= C.landmark.visitRadius) { const was = strength(m, w.at); m.touchedAt = w.at; if (was < .99) events.push({code:'recharged', t:w.at, player, landmark:brief(m), was}); }
+    for (const m of owned(w, player)) if (gapTo(m,p) <= C.landmark.visitRadius) { const was = strength(m, w.at); m.touchedAt = w.at; if (was < 1-C.log.minRecharge) events.push({code:'recharged', t:w.at, player, landmark:brief(m), was}); }
     return events;
   }
 
@@ -172,14 +172,14 @@ export function createRules(C, clip) {
     }
     reckon(w);
     for (const [other, had] of held) {
-      const lost = had.land-area(turfOf(w,other)); if (lost > 1) events.push(report(w, {code:'turfLost', player:other, by:player, area:Math.round(lost)}));
+      const lost = had.land-area(turfOf(w,other)); if (lost > C.log.minTurf) events.push(report(w, {code:'turfLost', player:other, by:player, area:Math.round(lost)}));
       slower(w, other, had.rate, events);
     }
     return {ok:true, events};
   }
 
   function hits(ring, a, b) { const g = flat(a), A=g.xy(a), B=g.xy(b), m = ring.map(g.xy); return m.some((q,i) => i && touch(m[i-1],q,A,B)); }
-  function slower(w, player, before, events) { const now = w.rate[player] ?? 0; if (before-now > .05) events.push(report(w, {code:'income', player, from:before, to:now})); }
+  function slower(w, player, before, events) { const now = w.rate[player] ?? 0; if (before-now > C.log.minIncome) events.push(report(w, {code:'income', player, from:before, to:now})); }
 
   return {fresh, settle, reckon, turfOf, area, landmarks, claimLoop, link, whyNot, linkOptions, linksOf, triangles, paying, gapTo, visit, strength, endsAt};
 }

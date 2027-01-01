@@ -24,7 +24,7 @@ const when = t => new Date(t).toLocaleString('en-GB', {weekday:'short', day:'num
 
 // One event in words: what happened and how.
 export function words(e) {
-  const also = n => n ? ` Its ${count(n,'supply line')} went with it.` : '';
+  const also = n => n ? ` ${count(n,'supply line')} went with it.` : '';
   switch (e.code) {
     case 'captured': return [`Captured ${e.landmark.name}`, `${e.from ? 'Taken from the rival. ' : ''}You hold ${C.landmark.claimRadius} m around it. Visit within ${C.landmark.decayHours} hours to keep it.`];
     case 'lost': return [`Lost ${e.landmark.name}`, `A rival closed a loop around it and took the ${C.landmark.claimRadius} m claim.${also(e.links)}`];
@@ -39,7 +39,7 @@ export function words(e) {
   return null;
 }
 
-// host: {game(), map(), mode(), now(), changed()}
+// host: {game(), map(), mode(), now(), changed(), walkTo(landmark)}
 export function createHud(host) {
   const $ = id => document.getElementById(id), me = 'me';
   const link = el('link', {rel:'stylesheet', href:new URL('./hud.css', import.meta.url).href}); document.head.append(link);
@@ -122,6 +122,7 @@ export function createHud(host) {
       el('p', {textContent: stick ? 'The thumb stick cannot capture, visit or link landmarks. Use GPS or Test mode.'
         : mine ? (there ? 'You are close enough: it is recharged.' : `Come within ${C.landmark.visitRadius} m to bring it back to 100%.`)
         : `Close a loop around it to capture it, plus ${C.landmark.claimRadius} m around it.`}),
+      host.mode()==='test' && !there && el('button', {className:'wide go', textContent:'Walk me there', onclick:() => { close(); host.walkTo(q); }}),
       mine && el('h3', {textContent:`Supply lines: ${links.length} of ${C.link.maxPerLandmark}`}),
       mine && links.length > 0 && el('ul', {}, ...links.map(l => w.landmarks[l.a===q.id ? l.b : l.a]).map(m => row(m.name, 'Linked'))),
       mine && !stick && !there && el('p', {textContent:`Stand within ${C.landmark.visitRadius} m of it to link it to another landmark you own.`}),
@@ -159,7 +160,7 @@ export function createHud(host) {
     const near = g.landmarks().map(q => ({q, d:g.rules.gapTo(q,g.pos)})).filter(({q,d}) => d <= (q.owner===me ? C.landmark.visitRadius : C.hud.hintWithin)).sort((a,b) => a.d-b.d)[0];
     here.hidden = !near || !$('rate').hidden; if (!near) return;
     const mine = near.q.owner===me; here.className = ownerClass(near.q); here.onclick = () => openCard(near.q.id);
-    hereText.textContent = mine ? `You’re at ${near.q.name}` : near.q.name; hereMore.textContent = mine ? 'Link' : `${meters(near.d)} · loop it`;
+    hereText.textContent = mine ? `You’re at ${near.q.name}` : near.q.name; hereMore.textContent = mine ? 'Link' : `${near.d < 1 ? 'here' : meters(near.d)} · loop it`;
   }
-  return {mapReady, paint, update, tell, show, away, openCard, openLog, close, get sheet() { return open; }};
+  return {left:column, mapReady, paint, update, tell, show, away, openCard, openLog, close, get sheet() { return open; }};
 }

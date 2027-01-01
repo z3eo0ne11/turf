@@ -68,6 +68,7 @@ export function createSession({config:C, clip, now, world, stats, places=() => [
     },
     // Where the player really is right now, or null: too fast, too old, or only the thumb stick.
     standing,
+    claimAs(player, loop) { const done = rules.claimLoop(world, player, [...loop,loop[0]], places(), now()); note(...done.events); return done; }, // someone else closed a loop
     linkOptions: id => rules.linkOptions(world, me, id, standing()),
     link(a, b) { const done = rules.link(world, me, a, b, standing(), now()); note(...done.events); return done; },
     trailLeft: () => 1-(now()-trailStart)/(C.loop.trailMinutes*6e4),   // 1 to 0

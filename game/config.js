@@ -20,6 +20,7 @@ export const CONFIG = {
     slowSeconds: 5,             // walking speed for this long ends the pause
     maxAccuracy: 35,            // metres: worse fixes are ignored
     impossibleKmh: 200,         // faster than this is a GPS jump and is thrown away
+    drift: 3,                   // m² a second: how quickly the smoothing trusts new fixes
     settleFixes: 5,             // but this many fixes in a row that agree with each other...
     settleSeconds: 10,          // ...for this long mean the old spot was the wrong one
     freshSeconds: 30            // a position older than this cannot be used to link
@@ -32,6 +33,7 @@ export const CONFIG = {
 
   landmark: {
     claimRadius: 75,            // metres claimed around a captured landmark
+    claimPoints: 48,            // corners of the polygon that stands in for the circle
     visitRadius: 40,            // metres: close enough to recharge it or to link from it
     decayHours: 72,             // 100% to 0%
     lapRange: 200,              // metres: inside your own turf, laps are tracked this close to a neutral landmark
@@ -48,7 +50,7 @@ export const CONFIG = {
 
   places: {                     // landmarks from OpenStreetMap
     endpoint: 'https://overpass.private.coffee/api/interpreter',
-    timeoutSeconds: 20,
+    timeoutSeconds: 20,         // for the server; the phone waits 5 seconds longer
     cellDegrees: 0.02,          // about 2 km squares, one request each
     marginMetres: 1500,         // also load this far past the square, so every possible link target is known
     cacheDays: 30,
@@ -61,7 +63,12 @@ export const CONFIG = {
     roadGap: 40                 // metres kept clear of motorways and trunk roads
   },
 
-  log: { max: 100 },            // entries kept
+  log: {
+    max: 100,                   // entries kept
+    minTurf: 1,                 // m²: smaller turf losses are not reported
+    minIncome: 0.05,            // an hour: smaller income drops are not reported
+    minRecharge: 0.01           // smaller recharges are not announced
+  },
 
   hud: {
     markers: 40,                // nearest landmarks drawn
@@ -77,6 +84,14 @@ export const CONFIG = {
     accuracy: 5,
     jumpMetres: 3000,
     rivalSpeed: 14,             // m/s on screen
+    sample: [                   // made-up landmarks: name, kind, metres east and north of you
+      ['Test Park', 'park', 0, 320], ['Test Mall', 'mall', -280, -160], ['Test Museum', 'landmark', 280, -160],  // a triangle
+      ['Test Plaza', 'plaza', 0, 0],                                    // in its middle, for overlapping triangles
+      ['Test Market', 'market', 620, 100],                              // to the side, for crossing lines
+      ['Test Fort (too far to link)', 'landmark', 0, -1800]
+    ],
+    lineRing: 18,               // metres: size of the rival's loop across a line
+    turfRing: 25,               // and over the edge of your turf
     captureRing: 45,            // metres: size of the automatic lap around a landmark
     skipHours: [1, 24, 72]
   }

@@ -37,9 +37,9 @@ export function kindOf(t) {
 // Grounds no landmark may stand in.
 const forbiddenGround = t => NO_LANDUSE.has(t.landuse) || 'military' in t || NO_AMENITY.has(t.amenity) || t.office==='government' || 'government' in t || t.healthcare==='hospital';
 
-export function query([south, west, north, east]) {
+export function query([south, west, north, east], seconds) {
   const any = s => `"^(${s})$"`, b = [south,west,north,east].map(n => n.toFixed(4)).join(',');
-  return `[out:json][timeout:20][bbox:${b}];
+  return `[out:json][timeout:${seconds}][bbox:${b}];
 (nwr[leisure~${any('park|garden')}];nwr[shop=mall];nwr[place=square];nwr[tourism~${any([...SIGHT].join('|'))}];nwr[historic~${any([...HERITAGE].join('|'))}];nwr[amenity~${any('marketplace|fountain')}];);
 out bb;
 (wr[landuse~${any([...NO_LANDUSE].join('|'))}];wr[military];wr[amenity~${any([...NO_AMENITY].join('|'))}];wr[office=government];wr[government];wr[healthcare=hospital];);
@@ -50,8 +50,10 @@ out geom;`;
 
 // Overpass answer in, landmarks out.
 export function readOverpass(json, P) {
+  // The server can answer 200 with a remark like "runtime error: Query timed out" and a short list. That is a failure, not an empty city.
+  if (!Array.isArray(json?.elements) || /error|timed out/i.test(json.remark ?? '')) throw new Error(json?.remark ?? 'no places');
   const found = [], grounds = [], roads = [];
-  for (const e of json.elements ?? []) {
+  for (const e of json.elements) {
     const t = e.tags ?? {}, line = e.geometry?.filter(Boolean).map(q => [q.lon,q.lat]);
     if (/^(motorway|trunk)(_link)?$/.test(t.highway)) { if (line) roads.push(line); continue; }
     if (forbiddenGround(t)) { // even-odd over the outline pieces works without joining them up
@@ -126,7 +128,7 @@ export function createPlaces({P, store, ask, tiles, now}) {
       busy = key;
       try {
         const d = P.cellDegrees, my = P.marginMetres/111320, mx = my/Math.cos(p[1]*Math.PI/180);
-        keep(key, 'osm', readOverpass(await ask(query([y*d-my, x*d-mx, (y+1)*d+my, (x+1)*d+mx])), P)); return true;
+        keep(key, 'osm', readOverpass(await ask(query([y*d-my, x*d-mx, (y+1)*d+my, (x+1)*d+mx], P.timeoutSeconds)), P)); return true;
       } catch {
         if (cells[key]?.from==='osm') { failedAt = now(); return false; }   // old real data beats the fallback
         const found = tiles(); if (found.length) keep(key, 'tiles', found); else failedAt = now();

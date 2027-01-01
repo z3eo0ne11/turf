@@ -37,7 +37,7 @@ export function createMover(M) {
       fast = 0; seen.push({p,t});
       let resumed = false;
       if (paused) { slowSince = slowSince || t; if (t-slowSince >= M.slowSeconds*1000) { paused=false; resumed=true; } }
-      variance += 3*dt;                                                    // simple Kalman smoothing
+      variance += M.drift*dt;                                                    // simple Kalman smoothing
       const k = variance/(variance+accuracy**2);
       const q = [raw.p[0]+k*(p[0]-raw.p[0]), raw.p[1]+k*(p[1]-raw.p[1])];
       variance *= 1-k; raw={p:q,t};

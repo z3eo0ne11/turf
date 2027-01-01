@@ -51,12 +51,13 @@ test('places are asked for once per square, kept for 30 days, and survive a serv
   let p = make(); assert.equal(await p.load(at(0,0)), true); assert.equal(p.near(at(10,10)).places.length, 1);
   await p.load(at(20,0)); assert.equal(asked, 1, 'same square: no second request');
   p = make(); await p.load(at(0,0)); assert.equal(asked, 1, 'the cache survives a restart');
-  t += 31*24*HOUR; down = true; await p.load(at(0,0)); assert.equal(asked, 2); assert.equal(p.near(at(0,0)).from, 'osm', 'old data stays when the server is down');
+  const fine = answer.elements; answer.elements = []; answer.remark = 'runtime error: Query timed out in "query" at line 1 after 20 seconds.'; t += 31*24*HOUR; await p.load(at(0,0)); assert.equal(asked, 2); assert.equal(p.near(at(0,0)).places.length, 1, 'a timed-out answer is never kept as an empty city');
+  answer.elements = fine; delete answer.remark; t += HOUR; down = true; await p.load(at(0,0)); assert.equal(asked, 3); assert.equal(p.near(at(0,0)).from, 'osm', 'old data stays when the server is down');
   saved = null; p = make(); t += HOUR; await p.load(at(0,0)); assert.equal(p.near(at(0,0)).from, 'tiles', 'with no cache, the map tiles fill in');
   t += 25*HOUR; down = false; await p.load(at(0,0)); assert.equal(p.near(at(0,0)).from, 'osm', 'and are replaced a day later');
 });
 test('the query covers the rules and every link target', () => {
-  const q = query([24.7,46.5,24.8,46.6]); for (const s of ['leisure','mall','square','tourism','historic','military','motorway','place_of_worship','bbox:24.7000,46.5000,24.8000,46.6000']) assert.ok(q.includes(s), s);
+  const q = query([24.7,46.5,24.8,46.6], 20); for (const s of ['leisure','mall','square','tourism','historic','military','motorway','place_of_worship','timeout:20','bbox:24.7000,46.5000,24.8000,46.6000']) assert.ok(q.includes(s), s);
 });
 test('two landmarks are never closer than the spacing', () => {
   const list = thin(Array.from({length:40}, (_,i) => place('p'+i, (i%8)*50, Math.floor(i/8)*50)), C.places);
