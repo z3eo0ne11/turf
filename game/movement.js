@@ -26,7 +26,7 @@ export function createMover(M) {
       other = null;
       const dt = Math.max(.5,(t-raw.t)/1000);
       seen = seen.filter((s,i) => t-s.t <= M.windowSeconds*1000 || i === seen.length-1);
-      const from = seen[0], v = Math.max((g.dist(from.p,p)-accuracy/2)/Math.max(.5,(t-from.t)/1000), f.speed || 0); // raw fixes, not smoothed ones
+      const from = seen[0], v = Math.max((g.dist(from.p,p)-accuracy*(paused ? M.errorSharePaused : M.errorShare))/Math.max(.5,(t-from.t)/1000), f.speed || 0); // raw fixes, not smoothed ones
       kmh = Math.max(0, v*3.6);
       if (v > max) {
         if (++fast < M.oddFixes && !paused) return {kind:'ignored', kmh};  // one odd fix: ignore it

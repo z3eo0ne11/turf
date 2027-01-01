@@ -13,6 +13,8 @@ export const CONFIG = {
 
   move: {                       // GPS and speed
     maxSpeedKmh: 15,            // above this, claiming pauses
+    errorShare: 0.5,            // part of the GPS error forgiven when measuring speed from positions
+    errorSharePaused: 0,        // none is forgiven while paused, so claiming does not flicker near the limit
     oddFixes: 3,                // fast fixes in a row before it counts as really moving fast
     windowSeconds: 6,           // speed is measured over this long
     slowSeconds: 5,             // walking speed for this long ends the pause

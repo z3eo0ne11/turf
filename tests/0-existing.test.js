@@ -9,6 +9,7 @@ import { C, clip, at, random, T0 } from './helpers.js';
 
 const config = structuredClone(C);
 config.move.maxSpeedKmh = 4.2*3.6;       // the original limit was 4.2 m/s (15.12 km/h); the new rule is exactly 15 km/h
+config.move.errorSharePaused = .5;       // the original forgave GPS error while paused too, and flickered near the limit
 
 function pair() {
   const old = original(clip), world = createRules(config, clip).fresh(T0), stats = freshStats();
