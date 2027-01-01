@@ -6,40 +6,51 @@ import { createRules } from './rules.js';
 
 export const freshStats = () => ({seconds:0, metres:0, loops:0, best:0, yes:0, meh:0, no:0, expired:0, tooFast:0, fixes:0, badFixes:0, accSum:0, demoLoops:0});
 
-// now: () => milliseconds. world and stats are changed in place.
-export function createSession({config:C, clip, now, world, stats, me='me'}) {
+// now: () => milliseconds. places: () => landmarks near here. world and stats are changed in place.
+export function createSession({config:C, clip, now, world, stats, places=() => [], me='me'}) {
   const rules = createRules(C, clip), mover = createMover(C.move);
-  let g=null, pos=null, trail=[], trailStart=0, mine=rules.turfOf(world, me), queue=[];
+  let g=null, pos=null, trail=[], trailStart=0, lap=[], mine=rules.turfOf(world, me), queue=[];
 
   const note = (...events) => { queue.push(...events); mine = rules.turfOf(world, me); };
   const area = () => g ? g.multiArea(mine) : 0;
 
-  function claim(loop, byStick) {
+  // remote: the position is not a real visit (the thumb stick), so landmarks are left alone.
+  function claim(loop, remote) {
     const before = area(), ring = [...loop, loop[0]];
-    const done = rules.claimLoop(world, me, ring, now());
+    const done = rules.claimLoop(world, me, ring, remote ? [] : places(), now());
     if (!done.ok) return note({code:'tangled'});
     note();
     const gain = Math.max(0, area()-before);
-    stats.loops++; if (byStick) stats.demoLoops++; stats.best = Math.max(stats.best, Math.round(gain));
-    trail = [pos]; trailStart = now();
+    stats.loops++; if (remote) stats.demoLoops++; stats.best = Math.max(stats.best, Math.round(gain));
+    trail = [pos]; trailStart = now(); lap = [pos];
     note({code:'claimed', gain, ring}, ...done.events);
   }
-  function step(p, byStick=false) { // p is a trusted position
+  // Inside your own turf no trail is drawn, so a neutral landmark in there could never be enclosed.
+  // Near one, your steps are tracked as a lap with the same loop rules. A lap only captures; your turf is already yours.
+  const lapTargets = () => pointIn(mine,pos) ? rules.landmarks(world, places()).filter(q => q.owner!==me && g.dist(q.p,pos) <= C.landmark.lapRange && pointIn(mine,q.p)) : [];
+  function walkLap() {
+    const targets = lapTargets(); if (!targets.length) { lap = []; return; }
+    const s = stepTrail(lap, pos, false, g, C.loop); lap = s.trail;
+    if (s.loop) { if (targets.some(q => pointIn([[s.loop]], q.p))) claim(s.loop, false); else lap = [pos]; }
+  }
+  function step(p, remote=false) { // p is a trusted position
     g ??= flat(p);
     if (pos) stats.metres += g.dist(pos,p);
     pos = p;
-    if (mover.paused) return;
+    if (mover.paused) { lap = []; return; }
     const s = stepTrail(trail, p, pointIn(mine,p), g, C.loop);
     trail = s.trail; if (s.restart) trailStart = now();
-    if (s.loop) claim(s.loop, byStick);
+    if (s.loop) claim(s.loop, remote); else if (!remote) walkLap();
   }
   function dropTrail(why) { if (trail.length > 1) stats[why]++; trail = pos ? [pos] : []; trailStart = now(); }
 
   return {
     rules, world, stats,
-    get pos() { return pos; }, get trail() { return trail; }, get turf() { return mine; },
+    get pos() { return pos; }, get trail() { return trail; }, get lap() { return lap; }, get turf() { return mine; },
     get paused() { return mover.paused; }, get kmh() { return mover.kmh; }, get flat() { return g; },
     area, step, dropTrail,
+    landmarks: () => rules.landmarks(world, places()),
+    lapTarget: () => pos ? lapTargets().sort((a,b) => g.dist(a.p,pos)-g.dist(b.p,pos))[0] ?? null : null,
     home: () => !!pos && pointIn(mine,pos),
     fix(f) { // one raw GPS fix
       g ??= flat(f.p);
@@ -58,7 +69,7 @@ export function createSession({config:C, clip, now, world, stats, me='me'}) {
     },
     erase() { // start again: turf and stats
       Object.assign(world, rules.fresh(now())); Object.assign(stats, freshStats());
-      note(); trail = pos ? [pos] : []; trailStart = now();
+      note(); lap = []; trail = pos ? [pos] : []; trailStart = now();
     },
     drain() { const q=queue; queue=[]; return q; }
   };

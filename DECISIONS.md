@@ -7,3 +7,16 @@ Choices made while building landmarks, supply lines and decay. The simplest opti
 - **Existing saves stay where they are.** Turf and stats are still in `haboob-step1`, in the same format, so the old version can still read them. Everything new is in `haboob-rules-v1`.
 - **Numbers.** All game numbers are in `game/config.js`. Purely visual settings (sun, textures, parallax) stay in `pbr/pbr.js`.
 - **No new services that cost money, and no new library in the game.** The npm packages are for tests only.
+
+## Landmarks
+- **Source: Private.coffee's Overpass server, not overpass-api.de.** The main server's policy discourages apps and forbids commercial use. Private.coffee allows any project without a key. One request covers a 2 km square and is kept for 30 days.
+- **Fallback: places already in the game's map tiles.** If the server is slow or down, parks, malls, museums and heritage sites are read from the tiles and replaced a day later. Tiles carry no `access` tag and no plazas, so this list is slightly weaker.
+- **Refusal beats acceptance.** A place is refused if any tag or name marks it as a mosque, school, hospital, government, military, home or road, if it stands inside such grounds, or if it is within 40 m of a motorway or trunk road. Some good places will be lost; none of the forbidden kinds should get in.
+- **Unnamed gardens are skipped** because most are private. Unnamed parks and plazas are kept.
+- **Landmarks are at least 120 m apart.** Sights beat malls, markets, plazas and parks, in that order.
+- **"Enclosing" means the landmark's centre is inside the loop.** Walking around the whole of a large park is not needed.
+- **Distance to a landmark is measured to its bounding box**, not its centre. Otherwise nobody could get within 40 m of a mall without going deep inside it, where GPS fails.
+- **The 75 m circle is stored apart from loop turf,** so it can be removed without touching loops. When captured, the circle also takes rival land under it.
+- **Laps.** Inside your own turf the game draws no trail, so a neutral landmark in there could never be enclosed. Near one (200 m), your steps are tracked as a lap with the same loop rules. Laps only capture landmarks.
+- **Looping a landmark you already own does not recharge it.** The brief says no remote recharge, and a loop can be far from the landmark.
+- **The normal thumb stick claims turf as before but cannot capture, visit or link landmarks.** That would be remote play. Test mode can do everything.
