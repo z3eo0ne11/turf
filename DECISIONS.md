@@ -59,3 +59,9 @@ Choices made while building landmarks, supply lines and decay. The simplest opti
 - **The rival walks its loop on screen** and the loop must close under the same rules as yours. It can take turf, landmarks and lines. It never links landmarks.
 - **Skipping the clock also ends an open trail,** because trails last 30 minutes.
 - **The six test landmarks are made up.** They exist so everything can be tried anywhere, even where OpenStreetMap has nothing nearby.
+
+## Meadow look (added on request, after the brief)
+- **Inspired by a screenshot of another studio's game, not copied from it.** The open field, low camera, sky, pale tracks and light beams are common to the genre. The cliffs (Tuwaiq), palms, grass, clouds and markers are original and drawn in code. No characters, icons, text or images were reused.
+- **It is a choice, not the new default,** because the brief said to keep current visuals. `?look=meadow` opens it, and the Report screen has a button that remembers your choice.
+- **Buildings become darker patches of planting** so the horizon stays open. Streets stay where they are, so loops work the same.
+- **The white ring around the walker is 40 m,** the real distance for recharging and linking.

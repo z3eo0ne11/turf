@@ -14,6 +14,15 @@ for (const url of ['/', '/pbr/?look=classic']) test('existing loop claiming stil
   assert.deepEqual(page.errors, []); await cx.close();
 });
 
+test('the meadow look plays exactly the same, and the look can be changed in the game', async ({base, phone}) => {
+  const areas = []; let page, cx;
+  for (const look of ['classic','meadow']) { await cx?.close(); ({page, cx} = await phone({osm:{elements:[]}})); await page.goto(base+'/?look='+look); await page.click('#goGps'); await page.gps(0,0); await page.walk([[0,0],[40,0],[40,40],[0,40],[0,-4]]); areas.push(await page.says('area')); }
+  assert.notEqual(areas[0], '0 m²'); assert.equal(areas[1], areas[0]); assert.equal(await page.locator('#sky').count(), 1); await page.waitForTimeout(1500); await page.shot('meadow');
+  await page.goto(base+'/'); assert.equal(await page.locator('body.look-meadow').count(), 0, 'the normal page keeps its look'); await page.click('#goGps'); await page.gps(0,0);
+  for (const want of ['realistic desert','spring meadow']) { await page.click('#menuBtn'); await page.click('#look'); await page.waitForTimeout(1500); await page.click('#goGps'); await page.gps(0,0); assert.match(await page.says('look'), new RegExp(want)); }
+  assert.equal(await page.says('area'), areas[0], 'turf survives a change of look'); assert.deepEqual(page.errors, []); await cx.close();
+});
+
 test('thumb stick still works', async ({base, phone}) => {
   const {page, cx} = await phone();
   await page.goto(base+'/'); await page.click('#goDemo'); await page.waitForTimeout(1500);

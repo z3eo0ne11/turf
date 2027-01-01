@@ -4,6 +4,7 @@ A GPS turf war set in Saudi Arabia. Walk a loop on a real map and everything ins
 
 - `index.html`: the game, flat look
 - `pbr/`: the same game with realistic materials
+- `meadow/`: a bright spring look, drawn in code. Open `index.html?look=meadow`, or change the look on the Report screen
 - `game/`: the rules and the screen code both pages share. `config.js` holds every number.
 
 The site has no build step: GitHub Pages serves these files as they are.

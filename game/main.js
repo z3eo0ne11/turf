@@ -5,6 +5,7 @@ import { createRules } from './rules.js';
 import { createSession, freshStats } from './session.js';
 import { createPlaces, readTiles } from './places.js';
 import { createHud } from './hud.js';
+import { flat } from './geo.js';
 
 const clip = self.polygonClipping;
 const $ = id => document.getElementById(id);
@@ -84,7 +85,11 @@ function onGpsError(e) {
 // ---------- Map ----------
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js';
 const PBR_URL = new URL('../pbr/pbr.js', import.meta.url).href;
-const REAL = document.documentElement.dataset.look === 'real' && new URLSearchParams(location.search).get('look') !== 'classic'; // ?look=classic shows the old flat visuals
+const LOOKS = {classic:'flat desert', real:'realistic desert', meadow:'spring meadow'};
+const wanted = new URLSearchParams(location.search).get('look') ?? read('haboob-look');                       // the link wins, then the player's choice, then the page
+const LOOK = LOOKS[wanted] ? wanted : document.documentElement.dataset.look ?? 'classic', REAL = LOOK==='real';
+const MEADOW = LOOK==='meadow' ? await import('../meadow/meadow.js').catch(e => (console.warn('Flat look:',e), null)) : null;
+const VIEW = {pitch:60, zoom:17.6, top:.22, walker:[0,5.2,7.4], ...MEADOW?.LOOK};
 const line = (id,cls,color,w,extra={}) => ({id, type:'line', source:'omt', 'source-layer':'transportation', filter:['match',['get','class'],cls,true,false],
   layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':color,'line-width':['interpolate',['exponential',2],['zoom'],14,w/8,20,w*8], ...extra}});
 const empty = {type:'FeatureCollection',features:[]};
@@ -120,9 +125,10 @@ const style = {
 let map=null, mapReady=false, bearing=0;
 function openMap(center) {
   try { maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js', true); } catch {}
-  map = new maplibregl.Map({container:'map', style, center, zoom:17.6, minZoom:15, maxZoom:19.5, pitch:60, maxPitch:65, attributionControl:{compact:true}, dragPan:false, dragRotate:false, keyboard:false, doubleClickZoom:false});
+  map = new maplibregl.Map({container:'map', style, center, zoom:VIEW.zoom, minZoom:15, maxZoom:19.5, pitch:VIEW.pitch, maxPitch:Math.max(65,VIEW.pitch), attributionControl:{compact:true}, dragPan:false, dragRotate:false, keyboard:false, doubleClickZoom:false});
   map.touchZoomRotate.enable({around:'center'}); map.touchZoomRotate.disableRotation(); map.touchPitch.disable(); map.scrollZoom.enable({around:'center'});
   map.on('style.load', () => { mapReady=true; hud.mapReady(); paintTurf(); });
+  if (MEADOW) map.once('style.load', () => { try { MEADOW.attach(map, {where:() => draw, flat, reach:CONFIG.landmark.visitRadius}); } catch (e) { console.warn('Meadow look:',e); } });
   if (REAL) map.once('style.load', () => Promise.all([import(PBR_URL), import(THREE_URL)]).then(([p,THREE]) => p.attach(map,maplibregl,THREE)).catch(e => console.warn('Classic visuals:',e)));
   let tiles=false;
   map.on('data', e => { if (e.sourceId==='omt' && e.tile) tiles=true; });
@@ -180,12 +186,13 @@ let ac=null;
 function chime() { if (!ac) return; [392,523,659,784].forEach((f,i) => { const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*.09; o.type='triangle'; o.frequency.value=f; g.gain.setValueAtTime(.18,t); g.gain.exponentialRampToValueAtTime(.001,t+.5); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+.5); }); }
 
 // ---------- 3D walker ----------
-let hero=null;
+let hero=null, foot=126;
 import(THREE_URL).then(THREE => {
   const cv=$('avatar'), r=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
   r.setPixelRatio(Math.min(2,devicePixelRatio)); r.setSize(150,170,false);
   const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(28,150/170,.1,50);
-  cam.position.set(0,5.2,7.4); cam.lookAt(0,1.05,0);
+  cam.position.set(...VIEW.walker); cam.lookAt(0,1.05,0); cam.updateMatrixWorld();
+  if (MEADOW) foot = (1-new THREE.Vector3(0,0,0).project(cam).y)*85;   // where the walker's feet are in its picture
   scene.add(new THREE.HemisphereLight(0xfff1d8,0xb4532f,2.2)); const sun=new THREE.DirectionalLight(0xffffff,2); sun.position.set(-3,6,4); scene.add(sun);
   const M=c=>new THREE.MeshLambertMaterial({color:c}), g=new THREE.Group(), add=(geo,c,x,y,z,to=g)=>{const m=new THREE.Mesh(geo,M(c)); m.position.set(x,y,z); to.add(m); return m;};
   const ring=new THREE.Mesh(new THREE.RingGeometry(.78,.95,40),new THREE.MeshBasicMaterial({color:COL.turf})); ring.rotation.x=-Math.PI/2; ring.position.y=.01; scene.add(ring);
@@ -232,8 +239,8 @@ function frame(t) {
   draw = gap>150 ? at : [draw[0]+(at[0]-draw[0])*e, draw[1]+(at[1]-draw[1])*e];
   if (!moving && Math.abs(map.getBearing()-((bearing+180)%360+360)%360+180)<.1 && t-burstAt>1600 && ++idle%4) return; // rest the battery
   const h=map.getContainer().clientHeight;
-  map.jumpTo({center:draw,bearing,padding:{top:h*.22,bottom:0,left:0,right:0}});
-  const s=map.project(draw); $('avatar').style.transform=`translate(${s.x-75}px,${s.y-126}px)`;
+  map.jumpTo({center:draw,bearing,padding:{top:h*VIEW.top,bottom:0,left:0,right:0}});
+  const s=map.project(draw); $('avatar').style.transform=`translate(${s.x-75}px,${s.y-foot}px)`;
   hero?.(t,moving,heading-bearing);
   if (mapReady) {
     if (t-lastTrail>120) { lastTrail=t; map.getSource('trail').setData(game.trail.length>0&&!game.paused&&!game.home() ? geo('LineString',[...game.trail,draw]) : game.lap.length>1&&!game.paused ? geo('LineString',[...game.lap,draw]) : empty); }
@@ -279,6 +286,8 @@ $('menuBtn').onclick = () => {
     `Landmarks known here: ${known().length} (${({osm:'OpenStreetMap server',tiles:'map tiles'})[game.pos && places.near(game.pos).from] ?? 'not loaded yet'})`, `Mine: ${Object.values(game.world.landmarks).filter(m => m.owner==='me').length} landmarks, ${game.world.links.length} supply lines`, `Supplies: ${Math.floor(game.world.supplies.me ?? 0)}, ${(game.world.rate.me ?? 0).toFixed(1)} an hour`].join('\n');
   $('menu').hidden=false;
 };
+{ const b = document.createElement('button'), ids = Object.keys(LOOKS); b.className='alt'; b.id='look'; b.textContent=`Look: ${LOOKS[LOOK]}. Tap to change`; $('back').before(b);
+  b.onclick = () => { persist(); write('haboob-look', ids[(ids.indexOf(LOOK)+1)%ids.length]); const u = new URL(location.href); u.searchParams.delete('look'); location.replace(u); }; }
 $('back').onclick = () => $('menu').hidden=true;
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('report').value); $('copy').textContent='Copied'; } catch { $('report').focus(); $('report').select(); $('copy').textContent='Select the text and copy it'; } setTimeout(()=>$('copy').textContent='Copy report',2500); };
 let sure=0;

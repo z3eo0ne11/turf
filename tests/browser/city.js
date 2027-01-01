@@ -19,7 +19,7 @@ const square = (x,y,w,h) => ({type:'Polygon', coordinates:[[at(x,y),at(x+w,y),at
 const layers = {building:[], transportation:[], poi:[], landuse:[]};
 for (let i=-14;i<=14;i++) {
   layers.transportation.push(F({type:'LineString',coordinates:[at(i*100,-1400),at(i*100,1400)]},{class:i%4?'minor':'secondary'}), F({type:'LineString',coordinates:[at(-1400,i*100),at(1400,i*100)]},{class:'minor'}));
-  for (let j=-14;j<14;j++) for (const [u,v] of [[15,15],[55,15],[15,55],[55,55]]) if ((i*5+j*3+u)%4) layers.building.push(F(square(i*100+u,j*100+v,30,30),{render_height:5+((i*7+j*13+u)&11)}));
+  for (let j=-14;j<14;j++) for (const [u,v] of [[15,15],[55,15],[15,55],[55,55]]) if ((i*5+j*3+u)%4) layers.building.push(F(square(i*100+u,j*100+v,30,30),{render_height:5+((i*7+j*13+u)&11)},layers.building.length+1));
 }
 // what the real tiles carry: points with class, subclass and name; ids are OSM id * 10 + 1 node, 2 way, 3 relation
 const poi = (n,x,y,cls,subclass,name) => layers.poi.push(F({type:'Point',coordinates:at(x,y)},{class:cls,subclass,name,name_en:name},n));
